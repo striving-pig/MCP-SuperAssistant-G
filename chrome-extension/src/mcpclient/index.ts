@@ -217,7 +217,7 @@ export async function getPrimitivesWithBackwardsCompatibility(
   return primitives;
 }
 
-export async function forceReconnectToMcpServer(uri: string, transportType?: import('./types/plugin.js').TransportType): Promise<void> {
+export async function forceReconnectToMcpServer(uri: string, transportType?: import('./types/plugin.js').TransportType, headers?: Record<string, string>): Promise<void> {
   const client = await getGlobalClient();
   const type = transportType || detectTransportType(uri);
   
@@ -225,14 +225,14 @@ export async function forceReconnectToMcpServer(uri: string, transportType?: imp
     await client.disconnect();
   }
   
-  await client.connect({ uri, type });
+  await client.connect({ uri, type, config: headers ? { headers } : undefined });
 }
 
-export async function runWithBackwardsCompatibility(uri: string, transportType?: import('./types/plugin.js').TransportType): Promise<void> {
+export async function runWithBackwardsCompatibility(uri: string, transportType?: import('./types/plugin.js').TransportType, headers?: Record<string, string>): Promise<void> {
   const client = await getGlobalClient();
   const type = transportType || detectTransportType(uri);
   
-  await client.connect({ uri, type });
+  await client.connect({ uri, type, config: headers ? { headers } : undefined });
   
   const response = await client.getPrimitives();
   logger.debug(`Connected, found ${response.tools.length} tools, ${response.resources.length} resources, ${response.prompts.length} prompts`);

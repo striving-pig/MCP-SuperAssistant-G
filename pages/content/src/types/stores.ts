@@ -16,6 +16,7 @@ export interface ServerConfig {
   timeout: number;
   retryAttempts: number;
   retryDelay: number;
+  headers?: Record<string, string>;
 }
 
 export type ConnectionStatus = 'connected' | 'disconnected' | 'connecting' | 'error' | 'reconnecting';

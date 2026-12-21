@@ -66,6 +66,7 @@ let remoteConfigManager: RemoteConfigManager | null = null;
 // Background script state management with connection type support
 let serverUrl: string = DEFAULT_SSE_URL;
 let connectionType: ConnectionType = DEFAULT_CONNECTION_TYPE;
+let connectionHeaders: Record<string, string> = {};
 let isConnected: boolean = false;
 let connectionCount: number = 0;
 let isInitialized: boolean = false;
@@ -79,7 +80,7 @@ const connectionChecked = new Promise<void>(resolve => (markConnectionChecked = 
  */
 async function initializeServerConfig(): Promise<void> {
   try {
-    const result = await chrome.storage.local.get<{ mcpServerUrl?: string; mcpConnectionType?: ConnectionType }>(['mcpServerUrl', 'mcpConnectionType']);
+    const result = await chrome.storage.local.get<{ mcpServerUrl?: string; mcpConnectionType?: ConnectionType; mcpHeaders?: Record<string, string> }>(['mcpServerUrl', 'mcpConnectionType', 'mcpHeaders']);
     
     // Load connection type first to determine default URL
     connectionType = (result.mcpConnectionType as ConnectionType) || DEFAULT_CONNECTION_TYPE;
@@ -90,6 +91,7 @@ async function initializeServerConfig(): Promise<void> {
         : DEFAULT_SSE_URL;
     
     serverUrl = result.mcpServerUrl || defaultUrl;
+    connectionHeaders = result.mcpHeaders || {};
     isInitialized = true;
     
     logger.debug('[Background] Server config loaded from storage:', {
@@ -364,7 +366,7 @@ async function tryConnectToServer(uri: string, type: ConnectionType = connection
   );
 
   try {
-    await runWithBackwardsCompatibility(uri, type);
+    await runWithBackwardsCompatibility(uri, type, connectionHeaders);
 
     logger.debug('MCP client connected successfully');
     updateConnectionStatus(true);
@@ -926,7 +928,7 @@ async function handleMcpMessage(
           resetMcpConnectionState();
           
           // Set a reasonable timeout for the reconnection process
-          const reconnectionPromise = forceReconnectToMcpServer(getServerUrl(), connectionType);
+          const reconnectionPromise = forceReconnectToMcpServer(getServerUrl(), connectionType, connectionHeaders);
           const timeoutPromise = new Promise<void>((_, reject) => 
             setTimeout(() => reject(new Error('Reconnection timeout after 20 seconds')), 20000)
           );
@@ -981,11 +983,12 @@ async function handleMcpMessage(
       }
 
       case 'mcp:get-server-config': {
-        const stored = await chrome.storage.local.get<{ mcpServerUrl?: string; mcpConnectionType?: ConnectionType }>(['mcpServerUrl', 'mcpConnectionType']);
+        const stored = await chrome.storage.local.get<{ mcpServerUrl?: string; mcpConnectionType?: ConnectionType; mcpHeaders?: Record<string, string> }>(['mcpServerUrl', 'mcpConnectionType', 'mcpHeaders']);
         const defaultUrl = connectionType === 'websocket' ? DEFAULT_WEBSOCKET_URL : DEFAULT_SSE_URL;
         result = { 
           uri: stored.mcpServerUrl || defaultUrl,
-          connectionType: stored.mcpConnectionType || connectionType
+          connectionType: stored.mcpConnectionType || connectionType,
+          headers: stored.mcpHeaders || {}
         };
         break;
       }
@@ -1012,8 +1015,10 @@ async function handleMcpMessage(
         // Update storage and background script state
         await chrome.storage.local.set({ 
           mcpServerUrl: config.uri,
-          mcpConnectionType: newType
+          mcpConnectionType: newType,
+          mcpHeaders: config.headers || {}
         });
+        connectionHeaders = config.headers || {};
         updateServerConfig(config.uri, newType);
         
         // Broadcast config update immediately
@@ -1024,7 +1029,7 @@ async function handleMcpMessage(
           try {
             logger.debug('[Background] Starting async reconnection after config update...');
             void telemetry.conn.manualReconnect();
-            await forceReconnectToMcpServer(config.uri, newType);
+            await forceReconnectToMcpServer(config.uri, newType, connectionHeaders);
             const isConnected = await checkMcpServerConnection();
             updateConnectionStatus(isConnected);
             pendingConnectReport ||= isConnected;

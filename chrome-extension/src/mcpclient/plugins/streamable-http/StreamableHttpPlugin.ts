@@ -55,7 +55,7 @@ export class StreamableHttpPlugin implements ITransportPlugin {
       logger.debug(`Creating Streamable HTTP transport for: ${url.toString()}`);
 
       // Create streamable HTTP transport
-      const transport = new StreamableHTTPClientTransport(url);
+      const transport = new StreamableHTTPClientTransport(url, this.config.headers ? { requestInit: { headers: this.config.headers } } : undefined);
 
       // Return the transport without testing
       // The main client will handle the connection test

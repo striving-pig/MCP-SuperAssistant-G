@@ -48,6 +48,9 @@ const ServerStatus: React.FC<ServerStatusProps> = ({ status: initialStatus }) =>
   const [isEditingConnectionType, setIsEditingConnectionType] = useState<boolean>(false);
   const [lastErrorMessage, setLastErrorMessage] = useState<string>('');
   const [configFetched, setConfigFetched] = useState<boolean>(false);
+  const [projectInfo, setProjectInfo] = useState<{ id: string; name: string; path: string } | null>(null);
+  const [projects, setProjects] = useState<Array<{ id: string; name: string; path: string }>>([]);
+  const [projectLookupStarted, setProjectLookupStarted] = useState(false);
 
   // Animation states
   const [settingsAnimating, setSettingsAnimating] = useState(false);
@@ -80,6 +83,88 @@ const ServerStatus: React.FC<ServerStatusProps> = ({ status: initialStatus }) =>
 
   // Get the last connection error from the background communication hook
   const backgroundConnectionError = communicationMethods.lastConnectionError || '';
+
+  useEffect(() => {
+    if (status !== 'connected') {
+      setProjectInfo(null);
+      setProjects([]);
+      setProjectLookupStarted(false);
+      return;
+    }
+
+    const projectTools = availableTools.filter(tool => tool.name.toLowerCase().includes('list_projects'));
+    if (projectTools.length === 0 || !communicationMethods.callTool || projectLookupStarted) return;
+    const advertisedProjects = projectTools
+      .map(tool => {
+        const label = tool.name.replace(/\\.list_projects$/, '');
+        const marker = label.indexOf(' · /');
+        return marker > 0 ? { id: label, name: label.slice(0, marker).replace(/^WebCodex · /, ''), path: label.slice(marker + 3) } : null;
+      })
+      .filter((project): project is { id: string; name: string; path: string } => Boolean(project));
+    if (advertisedProjects.length > 0) {
+      setProjects(advertisedProjects);
+      setProjectInfo(current => current && advertisedProjects.some(project => project.id === current.id) ? current : advertisedProjects[0]);
+    }
+    let cancelled = false;
+    const loadProjectInfo = async () => {
+      try {
+        const listedProjects: any[] = [];
+        for (const projectTool of projectTools) {
+          const result = await communicationMethods.callTool(projectTool.name, {});
+          const text = Array.isArray(result?.content)
+            ? result.content.filter((item: any) => item?.type === 'text' && typeof item.text === 'string').map((item: any) => item.text).join('\\n')
+            : '';
+          try {
+            const parsed = text ? JSON.parse(text) : null;
+            listedProjects.push(...(Array.isArray(parsed) ? parsed : Array.isArray(parsed?.projects) ? parsed.projects : []));
+          } catch {
+            const row = text.split('\\n').map(value => value.split('|').map(part => part.trim())).find(parts => parts.length >= 4 && parts[3].startsWith('/'));
+            if (row) listedProjects.push({ id: row[0], name: row[2], path: row[3] });
+          }
+        }
+        const normalized = listedProjects
+          .map(project => ({
+            id: String(project?.id || project?.project_id || ''),
+            name: String(project?.name || project?.project_name || project?.id || 'WebCodex'),
+            path: String(project?.path || project?.root || project?.project_root || ''),
+          }))
+          .filter(project => project.id && project.path);
+        if (normalized.length === 0) {
+          for (const tool of projectTools) {
+            const label = tool.name.replace(/\\.list_projects$/, '');
+            const marker = label.indexOf(' · /');
+            if (marker > 0) {
+              const name = label.slice(0, marker).replace(/^WebCodex · /, '');
+              normalized.push({ id: name, name, path: label.slice(marker + 3) });
+            }
+          }
+        }
+        if (!cancelled && normalized.length > 0) {
+          setProjectLookupStarted(true);
+          const unique = normalized.filter((project, index, all) => all.findIndex(item => item.id === project.id) === index);
+          setProjects(unique);
+          setProjectInfo(current => current && unique.some(project => project.id === current.id) ? current : unique[0]);
+        }
+      } catch (error) {
+        if (!cancelled) setProjectLookupStarted(false);
+        logger.debug('[ServerStatus] Project lookup skipped: ' + (error instanceof Error ? error.message : String(error)));
+      }
+    };
+
+    void loadProjectInfo();
+    return () => {
+      cancelled = true;
+    };
+  }, [availableTools, projectLookupStarted, status]);
+
+  const handleProjectChange = useCallback(async (event: React.ChangeEvent<HTMLSelectElement>) => {
+    const next = projects.find(project => project.id === event.target.value);
+    if (!next || !communicationMethods.updateServerConfig) return;
+    setProjectInfo(next);
+    const headers = { ...(serverConfig.headers || {}), 'X-WebCodex-MCP-Project': next.id };
+    await communicationMethods.updateServerConfig({ headers });
+    await forceReconnect();
+  }, [communicationMethods.updateServerConfig, forceReconnect, projects, serverConfig.headers]);
 
   const refreshTools = useCallback(
     async (forceRefresh = false) => {
@@ -612,6 +697,15 @@ const ServerStatus: React.FC<ServerStatusProps> = ({ status: initialStatus }) =>
 
   const iconButtonClass =
     'h-7 w-7 flex items-center justify-center rounded-md text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition-colors duration-150 disabled:opacity-50';
+  const displayedProjects = projects.length > 0 ? projects : availableTools
+    .filter(tool => tool.name.toLowerCase().includes('list_projects'))
+    .map(tool => {
+      const label = tool.name.replace(/\\.list_projects$/, '');
+      const marker = label.indexOf(' · /');
+      return marker > 0 ? { id: label, name: label.slice(0, marker).replace(/^WebCodex · /, ''), path: label.slice(marker + 3) } : null;
+    })
+    .filter((project): project is { id: string; name: string; path: string } => Boolean(project));
+  const displayedProject = projectInfo || displayedProjects[0] || null;
 
   return (
     <div className="border-b border-slate-200 dark:border-slate-800">
@@ -655,6 +749,22 @@ const ServerStatus: React.FC<ServerStatusProps> = ({ status: initialStatus }) =>
           </button>
         </div>
       </div>
+
+      {status === 'connected' && displayedProject && (
+        <div className="mx-3 mb-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800/50">
+          <label className="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400" htmlFor="webcodex-project-select">WebCodex project</label>
+          {displayedProjects.length > 0 ? (
+            <select id="webcodex-project-select" className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200" value={displayedProject.id} onChange={handleProjectChange}>
+              {displayedProjects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
+            </select>
+          ) : (
+            <div className="mt-0.5 truncate text-xs font-medium text-slate-800 dark:text-slate-200" title={displayedProject.name}>{displayedProject.name}</div>
+          )}
+          <div className="mt-0.5 break-all text-[11px] leading-4 text-slate-500 dark:text-slate-400" title={projectInfo.path}>
+            {displayedProject.path}
+          </div>
+        </div>
+      )}
 
       {/* Single alert for disconnected/error states with detailed error message */}
       {isDisconnectedOrError && (
