@@ -3,6 +3,7 @@
 # Runtime state, logs, PIDs and local test configuration
 runtime/*
 !runtime/.gitkeep
+artifacts/
 
 # Nested source repository metadata and generated files
 vendor/MCP-SuperAssistant-G/.git
