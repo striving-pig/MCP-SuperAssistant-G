@@ -1,0 +1,21 @@
+.DS_Store
+
+# Runtime state, logs, PIDs and local test configuration
+runtime/*
+!runtime/.gitkeep
+
+# Nested source repository metadata and generated files
+vendor/MCP-SuperAssistant-G/.git
+vendor/MCP-SuperAssistant-G/.git/**
+vendor/MCP-SuperAssistant-G/node_modules/
+vendor/MCP-SuperAssistant-G/dist/
+vendor/MCP-SuperAssistant-G/dist-zip/
+vendor/MCP-SuperAssistant-G/.turbo/
+vendor/MCP-SuperAssistant-G/**/.env
+vendor/MCP-SuperAssistant-G/**/.env.*
+
+# General generated files
+**/node_modules/
+**/coverage/
+**/*.log
+**/*.pid
