@@ -332,6 +332,14 @@ class InputChipManager {
         this.renderBar();
       }
     });
+    instructionsState.subscribe(instructions => {
+      if (!instructions.trim() || instructionsFlushedThisSession || !this.adapter) return;
+      if (this.chips.some(chip => chip.source === 'instructions')) return;
+      this.tryCapture(this.adapter, instructions, {
+        source: 'instructions',
+        label: t('chips.mcpInstructions'),
+      });
+    });
   }
 
   /** Called from pilot insertText. Returns true if the payload was captured as a chip (→ caller returns early). */
