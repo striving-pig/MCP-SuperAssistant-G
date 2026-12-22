@@ -716,11 +716,9 @@ My actual request starts here:
 
   return `[SuperAssistant tools — provided by the user's browser extension]
 
-<system>
 You have real tools via MCP SuperAssistant. Print a \`\`\`jsonl block; the extension runs it locally and returns <function_result>. Never fabricate results.
 
 ${guidanceBlock}${mechanicsWithRtk}${custom}${site}
-</system>
 
 User request starts here:
 `;
