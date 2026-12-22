@@ -201,7 +201,7 @@ const syncConfig = (preferEnvFile = false, { dryRun = false } = {}) => {
 
   for (const project of projects) {
     const label = project.name || path.basename(project.projectPath) || project.id;
-    const serverName = `WebCodex · ${label} · ${project.projectPath}`;
+    const serverName = `WebCodex · ${label} · ${project.projectPath} · id=${project.id}`;
     cfg.mcpServers[serverName] = {
       type: 'streamable-http',
       url: `http://127.0.0.1:${port}/mcp`,

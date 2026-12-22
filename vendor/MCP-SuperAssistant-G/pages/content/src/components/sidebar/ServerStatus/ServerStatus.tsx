@@ -84,6 +84,11 @@ const ServerStatus: React.FC<ServerStatusProps> = ({ status: initialStatus }) =>
   // Get the last connection error from the background communication hook
   const backgroundConnectionError = communicationMethods.lastConnectionError || '';
 
+  const parseAdvertisedProject = useCallback((toolName: string) => {
+    const match = toolName.match(/^WebCodex · (.+?) · (.+?) · id=(.+?)\.[^.]+$/);
+    return match ? { id: match[3], name: match[1], path: match[2] } : null;
+  }, []);
+
   useEffect(() => {
     if (status !== 'connected') {
       setProjectInfo(null);
@@ -92,70 +97,16 @@ const ServerStatus: React.FC<ServerStatusProps> = ({ status: initialStatus }) =>
       return;
     }
 
-    const projectTools = availableTools.filter(tool => tool.name.toLowerCase().includes('list_projects'));
-    if (projectTools.length === 0 || !communicationMethods.callTool || projectLookupStarted) return;
-    const advertisedProjects = projectTools
-      .map(tool => {
-        const label = tool.name.replace(/\\.list_projects$/, '');
-        const marker = label.indexOf(' · /');
-        return marker > 0 ? { id: label, name: label.slice(0, marker).replace(/^WebCodex · /, ''), path: label.slice(marker + 3) } : null;
-      })
-      .filter((project): project is { id: string; name: string; path: string } => Boolean(project));
+    const advertisedProjects = availableTools
+      .map(tool => parseAdvertisedProject(tool.name))
+      .filter((project): project is { id: string; name: string; path: string } => Boolean(project))
+      .filter((project, index, all) => all.findIndex(item => item.id === project.id) === index);
     if (advertisedProjects.length > 0) {
       setProjects(advertisedProjects);
       setProjectInfo(current => current && advertisedProjects.some(project => project.id === current.id) ? current : advertisedProjects[0]);
+      setProjectLookupStarted(true);
     }
-    let cancelled = false;
-    const loadProjectInfo = async () => {
-      try {
-        const listedProjects: any[] = [];
-        for (const projectTool of projectTools) {
-          const result = await communicationMethods.callTool(projectTool.name, {});
-          const text = Array.isArray(result?.content)
-            ? result.content.filter((item: any) => item?.type === 'text' && typeof item.text === 'string').map((item: any) => item.text).join('\\n')
-            : '';
-          try {
-            const parsed = text ? JSON.parse(text) : null;
-            listedProjects.push(...(Array.isArray(parsed) ? parsed : Array.isArray(parsed?.projects) ? parsed.projects : []));
-          } catch {
-            const row = text.split('\\n').map(value => value.split('|').map(part => part.trim())).find(parts => parts.length >= 4 && parts[3].startsWith('/'));
-            if (row) listedProjects.push({ id: row[0], name: row[2], path: row[3] });
-          }
-        }
-        const normalized = listedProjects
-          .map(project => ({
-            id: String(project?.id || project?.project_id || ''),
-            name: String(project?.name || project?.project_name || project?.id || 'WebCodex'),
-            path: String(project?.path || project?.root || project?.project_root || ''),
-          }))
-          .filter(project => project.id && project.path);
-        if (normalized.length === 0) {
-          for (const tool of projectTools) {
-            const label = tool.name.replace(/\\.list_projects$/, '');
-            const marker = label.indexOf(' · /');
-            if (marker > 0) {
-              const name = label.slice(0, marker).replace(/^WebCodex · /, '');
-              normalized.push({ id: name, name, path: label.slice(marker + 3) });
-            }
-          }
-        }
-        if (!cancelled && normalized.length > 0) {
-          setProjectLookupStarted(true);
-          const unique = normalized.filter((project, index, all) => all.findIndex(item => item.id === project.id) === index);
-          setProjects(unique);
-          setProjectInfo(current => current && unique.some(project => project.id === current.id) ? current : unique[0]);
-        }
-      } catch (error) {
-        if (!cancelled) setProjectLookupStarted(false);
-        logger.debug('[ServerStatus] Project lookup skipped: ' + (error instanceof Error ? error.message : String(error)));
-      }
-    };
-
-    void loadProjectInfo();
-    return () => {
-      cancelled = true;
-    };
-  }, [availableTools, projectLookupStarted, status]);
+  }, [availableTools, parseAdvertisedProject, status]);
 
   const handleProjectChange = useCallback(async (event: React.ChangeEvent<HTMLSelectElement>) => {
     const next = projects.find(project => project.id === event.target.value);
@@ -698,13 +649,9 @@ const ServerStatus: React.FC<ServerStatusProps> = ({ status: initialStatus }) =>
   const iconButtonClass =
     'h-7 w-7 flex items-center justify-center rounded-md text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition-colors duration-150 disabled:opacity-50';
   const displayedProjects = projects.length > 0 ? projects : availableTools
-    .filter(tool => tool.name.toLowerCase().includes('list_projects'))
-    .map(tool => {
-      const label = tool.name.replace(/\\.list_projects$/, '');
-      const marker = label.indexOf(' · /');
-      return marker > 0 ? { id: label, name: label.slice(0, marker).replace(/^WebCodex · /, ''), path: label.slice(marker + 3) } : null;
-    })
-    .filter((project): project is { id: string; name: string; path: string } => Boolean(project));
+    .map(tool => parseAdvertisedProject(tool.name))
+    .filter((project): project is { id: string; name: string; path: string } => Boolean(project))
+    .filter((project, index, all) => all.findIndex(item => item.id === project.id) === index);
   const displayedProject = projectInfo || displayedProjects[0] || null;
 
   return (

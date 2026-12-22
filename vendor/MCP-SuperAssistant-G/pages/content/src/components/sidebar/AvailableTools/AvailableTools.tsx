@@ -305,6 +305,7 @@ const AvailableTools: React.FC<AvailableToolsProps> = ({ tools, onExecute, onRef
     if (groupName === 'Discovery') return t('tools.groupDiscovery');
     if (groupName === 'Browser') return t('tools.groupBrowser');
     if (groupName === 'Server') return t('tools.groupServer');
+    if (groupName.startsWith('WebCodex · ')) return groupName.replace(/ · id=.*$/, '');
     return groupName;
   };
 
@@ -415,6 +416,7 @@ const AvailableTools: React.FC<AvailableToolsProps> = ({ tools, onExecute, onRef
           {Object.entries(groupedTools).sort(([a], [b]) => a.localeCompare(b)).map(([serverName, tools]) => {
             const groupEnabled = isGroupEnabled(tools);
             const groupPartiallyEnabled = isGroupPartiallyEnabled(tools);
+            const isWebCodexGroup = serverName.startsWith('WebCodex · ');
             const groupExpanded = searchTerm.trim() !== '' || expandedGroups.has(serverName);
 
             return (
@@ -428,16 +430,18 @@ const AvailableTools: React.FC<AvailableToolsProps> = ({ tools, onExecute, onRef
                     size="sm"
                     className={cn('text-slate-400 transition-transform', groupExpanded ? 'rotate-90' : '')}
                   />
-                  <input
-                    type="checkbox"
-                    checked={groupEnabled}
-                    ref={el => {
-                      if (el) el.indeterminate = groupPartiallyEnabled;
-                    }}
-                    onChange={() => handleToggleGroup(serverName, tools)}
-                    onClick={e => e.stopPropagation()}
-                    className="h-4 w-4 rounded accent-indigo-600"
-                  />
+                  {!isWebCodexGroup && (
+                    <input
+                      type="checkbox"
+                      checked={groupEnabled}
+                      ref={el => {
+                        if (el) el.indeterminate = groupPartiallyEnabled;
+                      }}
+                      onChange={() => handleToggleGroup(serverName, tools)}
+                      onClick={e => e.stopPropagation()}
+                      className="h-4 w-4 rounded accent-indigo-600"
+                    />
+                  )}
                   <span className="text-sm font-medium text-slate-800 dark:text-slate-200">{getGroupDisplayName(serverName)}</span>
                   <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                     · {tools.filter(t => isToolEnabled(t.originalName || t.name)).length}/{tools.length}
