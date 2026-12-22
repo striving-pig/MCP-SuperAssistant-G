@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
-WORKSPACE_ROOT="$(cd -- "$(dirname -- "\${BASH_SOURCE[0]}")" && pwd)"
+WORKSPACE_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$WORKSPACE_ROOT/vendor/MCP-SuperAssistant-G"
 LAUNCHER="$REPO_ROOT/scripts/webcodex/start-mcp-webcodex.mjs"
-MODE="\${MCP_WEBCODEX_MODE:-headless}"
+MODE="${MCP_WEBCODEX_MODE:-headless}"
 if ! command -v node >/dev/null 2>&1; then echo '未找到 Node.js 22.13 或更高版本。' >&2; exit 1; fi
 if [[ ! -f "$LAUNCHER" ]]; then echo "找不到 WebCodex 启动器：$LAUNCHER" >&2; exit 1; fi
 case "$MODE" in
