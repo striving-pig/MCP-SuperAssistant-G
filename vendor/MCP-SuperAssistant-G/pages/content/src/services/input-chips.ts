@@ -10,6 +10,7 @@ import {
 import { readEditableText } from '../render_prescript/src/provenance/geminiControls';
 import { useToolStore } from '../stores/tool.store';
 import { generateBrowserPrimer } from '../components/sidebar/Instructions/instructionGeneratorCompact';
+import { instructionsState } from '../components/sidebar/Instructions/instructionsState';
 import { telemetry } from '../utils/telemetry';
 
 const logger = createLogger('InputChips');
@@ -427,6 +428,15 @@ class InputChipManager {
 
   /** Called from pilot submitForm (first line). Merges chips into the input via raw insertText, clears them, settles 300ms. */
   async flushBeforeSubmit(adapter: AdapterPlugin): Promise<boolean> {
+    if ((!this.adapter || adapter === this.adapter) && !this.chips.length && !instructionsFlushedThisSession) {
+      const instructions = instructionsState.instructions.trim();
+      if (instructions) {
+        this.tryCapture(adapter, instructions, {
+          source: 'instructions',
+          label: t('chips.mcpInstructions'),
+        });
+      }
+    }
     if (!this.chips.length || adapter !== this.adapter) return true;
 
     const flushId = ++this.activeFlushId;
