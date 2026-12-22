@@ -180,14 +180,48 @@ const syncConfig = (preferEnvFile = false, { dryRun = false } = {}) => {
   const prevRaw = fs.existsSync(cfgPath) ? stripBom(fs.readFileSync(cfgPath, 'utf8')) : '';
   const cfg = prevRaw ? JSON.parse(prevRaw) : { mcpServers: {} };
   cfg.mcpServers = cfg.mcpServers || {};
-  cfg.mcpServers.webcodex = {
-    type: 'streamable-http',
-    url: `http://127.0.0.1:${port}/mcp`,
-    headers: {
-      'X-WebCodex-MCP-Surface': 'cli',
-      Authorization: `Bearer ${token}`,
-    },
-  };
+  delete cfg.mcpServers.webcodex;
+  for (const name of Object.keys(cfg.mcpServers)) {
+    if (name.startsWith('WebCodex · ')) delete cfg.mcpServers[name];
+  }
+  const savedProjects = Array.isArray(desktopState?.saved_projects)
+    ? desktopState.saved_projects
+        .map(entry => entry?.project || entry)
+        .map(project => ({
+          id: project?.runtime_project_id || project?.id || '',
+          name: project?.name || path.basename(project?.path || '') || project?.id || '',
+          projectPath: project?.path || project?.allowed_root || '',
+        }))
+        .filter(project => project.id && project.projectPath)
+    : [];
+  const projects = savedProjects.length > 0
+    ? savedProjects
+    : [{ id: desktopState?.runtime?.runtime_project_id || desktopState?.runtime?.project_id || '', name: '', projectPath: '' }]
+        .filter(project => project.id && project.projectPath);
+
+  for (const project of projects) {
+    const label = project.name || path.basename(project.projectPath) || project.id;
+    const serverName = `WebCodex · ${label} · ${project.projectPath}`;
+    cfg.mcpServers[serverName] = {
+      type: 'streamable-http',
+      url: `http://127.0.0.1:${port}/mcp`,
+      headers: {
+        'X-WebCodex-MCP-Surface': 'cli',
+        'X-WebCodex-MCP-Project': project.id,
+        Authorization: `Bearer ${token}`,
+      },
+    };
+  }
+  if (projects.length === 0) {
+    cfg.mcpServers.webcodex = {
+      type: 'streamable-http',
+      url: `http://127.0.0.1:${port}/mcp`,
+      headers: {
+        'X-WebCodex-MCP-Surface': 'cli',
+        Authorization: `Bearer ${token}`,
+      },
+    };
+  }
   const nextRaw = JSON.stringify(cfg, null, 2) + '\n';
   const updated = nextRaw !== prevRaw;
   if (updated && !dryRun) {
