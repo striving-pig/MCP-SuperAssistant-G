@@ -33,7 +33,7 @@ const ServerStatus: React.FC<ServerStatusProps> = ({ status: initialStatus }) =>
 
   const { config: serverConfig, setConfig: setServerConfig } = useServerConfig();
   const { tools: availableTools } = useAvailableTools();
-  const { enableTool, disableTool } = useToolEnablement();
+  const { enableTool, disableTool, isLoadingEnablement } = useToolEnablement();
 
   // Local UI state
   const [showDetails, setShowDetails] = useState(false);
@@ -116,10 +116,12 @@ const ServerStatus: React.FC<ServerStatusProps> = ({ status: initialStatus }) =>
       const configuredId = serverConfig.headers?.['X-WebCodex-MCP-Project'];
       const selected = advertisedProjects.find(project => project.id === configuredId) || advertisedProjects[0];
       setProjectInfo(selected);
-      if (!projectLookupStarted) selectWebCodexTools(selected.id);
-      setProjectLookupStarted(true);
+      if (!projectLookupStarted && !isLoadingEnablement) {
+        selectWebCodexTools(selected.id);
+        setProjectLookupStarted(true);
+      }
     }
-  }, [availableTools, parseAdvertisedProject, projectLookupStarted, selectWebCodexTools, serverConfig.headers, status]);
+  }, [availableTools, isLoadingEnablement, parseAdvertisedProject, projectLookupStarted, selectWebCodexTools, serverConfig.headers, status]);
 
   const handleProjectChange = useCallback(async (event: React.ChangeEvent<HTMLSelectElement>) => {
     const next = projects.find(project => project.id === event.target.value);
