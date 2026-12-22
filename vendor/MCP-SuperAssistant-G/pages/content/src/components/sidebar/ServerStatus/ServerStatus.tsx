@@ -4,7 +4,7 @@ import type React from 'react';
 import { useState, useEffect, useCallback } from 'react';
 import { useI18n, type MessageKey, type TranslationParams } from '@extension/shared';
 import { useMcpCommunication } from '@src/hooks/useMcpCommunication';
-import { useConnectionStatus, useServerConfig, useAvailableTools } from '../../../hooks';
+import { useConnectionStatus, useServerConfig, useAvailableTools, useToolEnablement } from '../../../hooks';
 import { logMessage } from '@src/utils/helpers';
 import { eventBus } from '@src/events/event-bus';
 import { Icon, Button } from '../ui';
@@ -33,6 +33,7 @@ const ServerStatus: React.FC<ServerStatusProps> = ({ status: initialStatus }) =>
 
   const { config: serverConfig, setConfig: setServerConfig } = useServerConfig();
   const { tools: availableTools } = useAvailableTools();
+  const { enableTool, disableTool } = useToolEnablement();
 
   // Local UI state
   const [showDetails, setShowDetails] = useState(false);
@@ -89,6 +90,15 @@ const ServerStatus: React.FC<ServerStatusProps> = ({ status: initialStatus }) =>
     return match ? { id: match[3], name: match[1], path: match[2] } : null;
   }, []);
 
+  const selectWebCodexTools = useCallback((projectId: string) => {
+    for (const tool of availableTools) {
+      const project = parseAdvertisedProject(tool.name);
+      if (!project) continue;
+      if (project.id === projectId) enableTool(tool.name);
+      else disableTool(tool.name);
+    }
+  }, [availableTools, disableTool, enableTool, parseAdvertisedProject]);
+
   useEffect(() => {
     if (status !== 'connected') {
       setProjectInfo(null);
@@ -103,19 +113,23 @@ const ServerStatus: React.FC<ServerStatusProps> = ({ status: initialStatus }) =>
       .filter((project, index, all) => all.findIndex(item => item.id === project.id) === index);
     if (advertisedProjects.length > 0) {
       setProjects(advertisedProjects);
-      setProjectInfo(current => current && advertisedProjects.some(project => project.id === current.id) ? current : advertisedProjects[0]);
+      const configuredId = serverConfig.headers?.['X-WebCodex-MCP-Project'];
+      const selected = advertisedProjects.find(project => project.id === configuredId) || advertisedProjects[0];
+      setProjectInfo(selected);
+      if (!projectLookupStarted) selectWebCodexTools(selected.id);
       setProjectLookupStarted(true);
     }
-  }, [availableTools, parseAdvertisedProject, status]);
+  }, [availableTools, parseAdvertisedProject, projectLookupStarted, selectWebCodexTools, serverConfig.headers, status]);
 
   const handleProjectChange = useCallback(async (event: React.ChangeEvent<HTMLSelectElement>) => {
     const next = projects.find(project => project.id === event.target.value);
     if (!next || !communicationMethods.updateServerConfig) return;
     setProjectInfo(next);
+    selectWebCodexTools(next.id);
     const headers = { ...(serverConfig.headers || {}), 'X-WebCodex-MCP-Project': next.id };
     await communicationMethods.updateServerConfig({ headers });
     await forceReconnect();
-  }, [communicationMethods.updateServerConfig, forceReconnect, projects, serverConfig.headers]);
+  }, [communicationMethods.updateServerConfig, forceReconnect, projects, selectWebCodexTools, serverConfig.headers]);
 
   const refreshTools = useCallback(
     async (forceRefresh = false) => {
