@@ -707,7 +707,7 @@ const ServerStatus: React.FC<ServerStatusProps> = ({ status: initialStatus }) =>
           ) : (
             <div className="mt-0.5 truncate text-xs font-medium text-slate-800 dark:text-slate-200" title={displayedProject.name}>{displayedProject.name}</div>
           )}
-          <div className="mt-0.5 break-all text-[11px] leading-4 text-slate-500 dark:text-slate-400" title={projectInfo.path}>
+          <div className="mt-0.5 break-all text-[11px] leading-4 text-slate-500 dark:text-slate-400" title={displayedProject.path}>
             {displayedProject.path}
           </div>
         </div>

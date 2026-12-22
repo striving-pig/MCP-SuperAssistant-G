@@ -134,6 +134,11 @@ class GlobalErrorHandler {
    * Handle an error with context
    */
   handleError(error: Error, context: ErrorContext = {}, severity: ErrorReport['severity'] = 'medium'): void {
+    if (error.message.includes('Extension context invalidated')) {
+      // Chrome invalidates old content scripts after an extension reload. The only
+      // recovery is to refresh the page, so avoid filling the error panel with duplicates.
+      return;
+    }
     const errorId = this.generateErrorId();
     const report: ErrorReport = {
       error,
