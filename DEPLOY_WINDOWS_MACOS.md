@@ -69,6 +69,14 @@ pnpm install
 pnpm zip
 ```
 
+如果 `corepack` 不可用，改用 npm 安装指定版本的 pnpm：
+
+```bash
+npm install --global pnpm@9.15.1
+pnpm install
+pnpm zip
+```
+
 ### Windows PowerShell
 
 在 PowerShell 中执行：
@@ -78,6 +86,14 @@ node --version
 corepack enable
 corepack prepare pnpm@9.15.1 --activate
 pnpm --version
+pnpm install
+pnpm zip
+```
+
+如果 `corepack` 不可用，改用 npm 安装指定版本的 pnpm：
+
+```powershell
+npm install --global pnpm@9.15.1
 pnpm install
 pnpm zip
 ```
@@ -109,6 +125,8 @@ pnpm zip
 ```bash
 node scripts/webcodex/start-mcp-webcodex.mjs --install-headless
 ```
+
+第一次运行前，必须先打开 WebCodex Desktop 完成登录并添加项目。之后可以退出 Desktop，使用这个无界面模式。
 
 该命令会注册 `launchd` 后台任务，在登录 macOS 后启动 WebCodex Server、Runner 和本地 Proxy。默认 Proxy 地址为：
 
@@ -170,6 +188,8 @@ cd C:\Tools\MCP-SuperAssistant-G
 ```powershell
 node .\scripts\webcodex\start-mcp-webcodex.mjs --install-headless
 ```
+
+第一次运行前，必须先打开 WebCodex Desktop 完成登录并添加项目。之后可以退出 Desktop，使用这个无界面模式。
 
 如果 PowerShell 脚本策略影响 Node 命令，不需要修改系统策略。直接使用上面的 `node` 命令即可。
 
@@ -249,14 +269,16 @@ node .\scripts\webcodex\start-mcp-webcodex.mjs --uninstall
 macOS：
 
 ```bash
-curl -i http://localhost:3006/sse
+nc -z 127.0.0.1 3006 && echo 'Proxy 正在监听 3006'
 ```
 
 Windows PowerShell：
 
 ```powershell
-Invoke-WebRequest http://localhost:3006/sse -UseBasicParsing
+Test-NetConnection 127.0.0.1 -Port 3006
 ```
+
+SSE 是长连接接口，直接用 `curl` 或 `Invoke-WebRequest` 访问可能一直等待。端口检查成功后，再以 Gemini 侧栏的 Connect 结果作为 MCP 连接验证。
 
 浏览器侧栏连接成功后，Tools 页面应当出现 WebCodex 工具。
 
