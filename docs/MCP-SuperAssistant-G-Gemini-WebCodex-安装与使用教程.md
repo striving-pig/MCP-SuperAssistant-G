@@ -32,15 +32,14 @@ Windows PowerShell：
 源码位于 vendor/MCP-SuperAssistant-G。从源码打包：
 
     cd vendor/MCP-SuperAssistant-G
-    corepack enable
-    corepack prepare pnpm@9.15.1 --activate
-    pnpm install
+    pnpm --version
+    pnpm install --frozen-lockfile
     pnpm zip
 
-如果 Corepack 不可用：
+如果没有 pnpm：
 
     npm install --global pnpm@9.15.1
-    pnpm install
+    pnpm install --frozen-lockfile
     pnpm zip
 
 把 dist-zip/ 中最新 ZIP 解压，在 Chrome 的 chrome://extensions/ 打开开发者模式，选择“加载已解压的扩展程序”。

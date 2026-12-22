@@ -62,18 +62,16 @@ feat/webcodex-project-switching
 
 ```bash
 node --version
-corepack enable
-corepack prepare pnpm@9.15.1 --activate
 pnpm --version
-pnpm install
+pnpm install --frozen-lockfile
 pnpm zip
 ```
 
-如果 `corepack` 不可用，改用 npm 安装指定版本的 pnpm：
+如果没有 `pnpm`，先安装指定版本：
 
 ```bash
 npm install --global pnpm@9.15.1
-pnpm install
+pnpm install --frozen-lockfile
 pnpm zip
 ```
 
@@ -83,18 +81,16 @@ pnpm zip
 
 ```powershell
 node --version
-corepack enable
-corepack prepare pnpm@9.15.1 --activate
 pnpm --version
-pnpm install
+pnpm install --frozen-lockfile
 pnpm zip
 ```
 
-如果 `corepack` 不可用，改用 npm 安装指定版本的 pnpm：
+如果没有 `pnpm`，先安装指定版本：
 
 ```powershell
 npm install --global pnpm@9.15.1
-pnpm install
+pnpm install --frozen-lockfile
 pnpm zip
 ```
 
